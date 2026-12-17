@@ -331,7 +331,7 @@ export async function generateImage(request: ImageGenRequest, overrideConfig?: I
   const references = (request.references || []).filter(r => r && r.image && r.image.trim());
   const finalPrompt = buildImageGenFinalPrompt(config, prompt, references);
   const aspectRatio = (request.aspectRatio || config.aspectRatio || '1:1').trim();
-  const timeoutMs = request.timeoutMs ?? 120000;
+  const timeoutMs = request.timeoutMs ?? 300000;
 
   // 参考图先全部转成 data URL。任何一张读取失败都在发请求前明确报错，绝不悄悄丢图。
   const refsDataUrls: string[] = [];
