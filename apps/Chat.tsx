@@ -71,6 +71,10 @@ import {DecorationTab} from '../components/chat/ChatDecorationPanel';
 import {ChatTrialControls, type ChatDecorationTrial} from '../components/chat/ChatDecorationTrial';
 import ChatAppearanceWardrobe from '../components/chat/ChatAppearanceWardrobe';
 import ChatInputArea from '../components/chat/ChatInputArea';
+import ImageGenDialog from '../components/imagegen/ImageGenDialog';
+import ImageGenSettingsModal from '../components/imagegen/ImageGenSettingsModal';
+import { generateImage, resolveImageReferences, storeGeneratedImage } from '../utils/imageGenService';
+import { LOVE_NEST_MAX_PHOTOS, loadLoveNestPhotos, makeLoveNestPhotoId, saveLoveNestPhotos, type LoveNestPhoto } from '../utils/loveNestStore';
 import ConfirmDialog from '../components/os/ConfirmDialog';
 import Checkbox from '../components/os/Checkbox';
 import SelfHarmNoticeCard from '../components/chat/SelfHarmNoticeCard';
@@ -237,6 +241,8 @@ const Chat: React.FC<{homePhone?:HomePhoneChatProps}> = ({homePhone}) => {
     const [profileCharacterId, setProfileCharacterId] = useState<string | null>(null);
     const [profileTabOnOpen, setProfileTabOnOpen] = useState<'当前' | '日程'>('当前');
     const [favoritesOpen, setFavoritesOpen] = useState(false);
+    const [imageGenOpen, setImageGenOpen] = useState(false);
+    const [imageGenSettingsOpen, setImageGenSettingsOpen] = useState(false);
     
     // Emoji State
     const [emojis, setEmojis] = useState<Emoji[]>([]);
@@ -1998,6 +2004,68 @@ const Chat: React.FC<{homePhone?:HomePhoneChatProps}> = ({homePhone}) => {
         }
     };
 
+    /** 聊天里角色生成的图：放大预览下方「重拍一张」→ 用原提示词/参考图重生成并替换原图。 */
+    const handleRegenerateGeneratedImage = useCallback(async (message: Message) => {
+        const imageGen = message.metadata?.imageGen;
+        const prompt = typeof imageGen?.prompt === 'string' ? imageGen.prompt.trim() : '';
+        if (!prompt) throw new Error('这张图片没有保存可重拍的提示词。');
+        if (!char) throw new Error('当前没有可用的角色。');
+        const rawMode = imageGen?.mode;
+        const mode = rawMode === 'self' || rawMode === 'user' || rawMode === 'both' || rawMode === 'none' ? rawMode : 'auto';
+        const references = resolveImageReferences(mode, char, userProfile);
+        const result = await generateImage({ prompt, references });
+        const token = await storeGeneratedImage(result.dataUrl);
+        const regeneratedAt = Date.now();
+        const nextImageGen = {
+            ...(imageGen || {}),
+            prompt,
+            mode,
+            referenceLabels: references.map(r => r.label),
+            finalPrompt: result.finalPrompt,
+            regeneratedAt,
+        };
+        await DB.updateMessage(message.id, token);
+        await DB.updateMessageMetadata(message.id, (prev: any) => ({
+            ...(prev || {}),
+            imageGen: { ...((prev && prev.imageGen) || {}), ...nextImageGen },
+        }));
+        if (activeCharIdRef.current === message.charId) {
+            setMessages(prev => prev.map(m => m.id === message.id ? {
+                ...m,
+                content: token,
+                metadata: { ...(m.metadata || {}), imageGen: { ...((m.metadata && m.metadata.imageGen) || {}), ...nextImageGen } },
+            } : m));
+        }
+        markAmsgStateDirty({ char, userProfile, groups, realtimeConfig });
+        addToast('重拍好了，已替换原图', 'success');
+    }, [char, userProfile, groups, realtimeConfig, addToast]);
+
+    /** 聊天里角色生成的图：放大预览下方「搬进爱巢」→ 保存到爱巢相册（重复点击会去重）。 */
+    const handleSaveImageToLoveNest = useCallback(async (message: Message) => {
+        if (!char) throw new Error('当前没有可用的角色。');
+        if (!message.content) throw new Error('这张图片内容为空。');
+        const photos = await loadLoveNestPhotos();
+        if (photos.some(p => p.charId === message.charId && p.url === message.content)) {
+            addToast('这张照片已经在爱巢里了', 'info');
+            return;
+        }
+        const imageGen = message.metadata?.imageGen || {};
+        const prompt = typeof imageGen.prompt === 'string' && imageGen.prompt.trim() ? imageGen.prompt.trim() : '聊天里的一张照片';
+        const photo: LoveNestPhoto = {
+            id: makeLoveNestPhotoId(),
+            charId: message.charId,
+            url: message.content,
+            prompt,
+            createdAt: Date.now(),
+            source: 'char_photo',
+            referenceLabels: Array.isArray(imageGen.referenceLabels)
+                ? imageGen.referenceLabels.filter((x: unknown): x is string => typeof x === 'string')
+                : undefined,
+        };
+        await saveLoveNestPhotos([photo, ...photos].slice(0, LOVE_NEST_MAX_PHOTOS));
+        addToast('已搬进爱巢，可以到爱巢里看啦', 'success');
+    }, [char, addToast]);
+
     const [recordManagerOpen, setRecordManagerOpen] = useState(false);
     const handlePanelAction = (type: string, payload?: any) => {
         // 只统计「打开某个面板 / 开关某个能力」这几个固定入口，名单写死在这里；
@@ -2008,7 +2076,7 @@ const Chat: React.FC<{homePhone?:HomePhoneChatProps}> = ({homePhone}) => {
             'html-mode-toggle', 'html-mode-settings', 'thinking-settings', 'favorites', 'collaboration',
             // 独立小功能：点一下就是用了一次，跟「打开某个面板」同一性质。
             // send-emoji / select-category 这些是「挑哪一个」，不进名单。
-            'poke', 'emoji-import', 'add-category', 'mcd-end', 'luckin-end',
+            'poke', 'emoji-import', 'add-category', 'mcd-end', 'luckin-end', 'image-gen',
         ].includes(type)) {
             trackEvent('打开聊天功能面板项', { action: type });
         }
@@ -2017,6 +2085,7 @@ const Chat: React.FC<{homePhone?:HomePhoneChatProps}> = ({homePhone}) => {
             case 'collaboration': setShowPanel('none'); setCollaborationOpen(true); break;
             case 'memory-link': openCalibration(); break;
             case 'favorites': setShowPanel('none'); setFavoritesOpen(true); break;
+            case 'image-gen': setShowPanel('none'); setImageGenOpen(true); break;
             case 'transfer': setModalType('transfer'); break;
             case 'poke': handleSendText('[戳一戳]', 'interaction'); break;
             case 'archive': setModalType(char?.memoryPalaceEnabled ? 'archive-legacy-warning' : 'archive-settings'); break;
@@ -4218,6 +4287,8 @@ const Chat: React.FC<{homePhone?:HomePhoneChatProps}> = ({homePhone}) => {
                             userAvatar={userProfile.perCharAvatars?.[char.id] || userProfile.avatar}
                             isLatestMessage={!nextMessage}
                             onMediaLoad={handleMessageMediaLoad}
+                            onImageRegenerate={handleRegenerateGeneratedImage}
+                            onImageSaveLoveNest={handleSaveImageToLoveNest}
                             moduleAlign={mergedFineTune.chatModuleAlign || 'center'}
                             onLongPress={handleMessageLongPress}
                             onReply={handleQuickReply}
@@ -4468,6 +4539,7 @@ const Chat: React.FC<{homePhone?:HomePhoneChatProps}> = ({homePhone}) => {
                     onRemoveTheme={removeCustomTheme} activeThemeId={currentThemeId}
                     onPanelAction={handlePanelAction}
                     onImageSelect={handleImageSelect}
+                    imageGenEnabled
                     isSummarizing={isSummarizing}
                     categories={visibleCategories}
                     activeCategory={activeCategory}
@@ -5087,6 +5159,31 @@ const Chat: React.FC<{homePhone?:HomePhoneChatProps}> = ({homePhone}) => {
             <ForwardTargetModal isOpen={showForwardModal} onClose={() => setShowForwardModal(false)}
                 candidates={characters.filter(c => c.id !== activeCharacterId)} characterGroups={characterGroups}
                 selectedCount={selectedMsgIds.size} onPick={handleForwardToCharacter} />
+            {char && (
+                <ImageGenDialog
+                    open={imageGenOpen}
+                    onClose={() => setImageGenOpen(false)}
+                    char={char}
+                    user={userProfile}
+                    title={`给${char.name}生一张图`}
+                    confirmLabel="发送到聊天"
+                    onConfirm={async (payload) => {
+                        await handleSendText(payload.token, 'image', {
+                            imageGen: {
+                                prompt: payload.prompt,
+                                references: payload.references.map(r => r.label),
+                            },
+                        });
+                        addToast('已发送生成图片', 'success');
+                    }}
+                    onOpenSettings={() => { setImageGenOpen(false); setImageGenSettingsOpen(true); }}
+                />
+            )}
+            <ImageGenSettingsModal
+                open={imageGenSettingsOpen}
+                onClose={() => setImageGenSettingsOpen(false)}
+                onSaved={() => addToast('生图设置已保存', 'success')}
+            />
         </div>
     );
 };

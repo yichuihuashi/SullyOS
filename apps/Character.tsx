@@ -3,6 +3,7 @@ import CharacterApiPanel from '../components/character/CharacterApiPanel';
 import CharacterSettingsSection from '../components/character/CharacterSettingsSection';
 import ProfileTextField from '../components/character/ProfileTextField';
 import CharacterStatsPanel from '../components/character/CharacterStatsPanel';
+import FaceRefUploader from '../components/imagegen/FaceRefUploader';
 import { characterRemark } from '../utils/characterRemark';
 import { useLocalBackHandler } from '../hooks/useLocalBackHandler';
 import { loadCharacterContextMessages } from '../utils/chatContextRange';
@@ -1465,9 +1466,16 @@ ${isInitialGeneration ? `
                                        className="w-full bg-transparent py-1 text-xs text-slate-400 border-b border-slate-200 placeholder:text-slate-300"
                                    />
                                </div>
-                           </div>
+                            </div>
 
-                           <div>
+                            <FaceRefUploader
+                                value={formData.faceRefImage}
+                                onChange={(value) => handleChange('faceRefImage', value)}
+                                title={`${formData.name || '角色'}的锁脸参考照`}
+                                hint="上传一张光线充足、五官清晰的正面照片。AI 生图（自拍、合照等）会把这张照片自动作为参考图上传锁脸；只用于生图，不影响普通聊天头像。"
+                            />
+
+                            <div>
                                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 block">分组</label>
                                <div className="flex gap-2 items-center">
                                    <select

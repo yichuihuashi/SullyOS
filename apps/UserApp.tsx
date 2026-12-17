@@ -10,6 +10,7 @@ import { migrateDataUrlToRef } from '../utils/blobRef';
 import PerCharAvatarPicker from '../components/user/PerCharAvatarPicker';
 import TokenImg from '../components/os/TokenImg';
 import HomeFigureStudio from '../components/character/HomeFigureStudio';
+import FaceRefUploader from '../components/imagegen/FaceRefUploader';
 
 const UserApp: React.FC = () => {
     const { closeApp, openApp, userProfile, updateUserProfile, addToast } = useOS();
@@ -90,6 +91,13 @@ const UserApp: React.FC = () => {
                         </div>
                     </div>
                 </div>
+
+                <FaceRefUploader
+                    value={userProfile.faceRefImage}
+                    onChange={(value) => updateUserProfile({ faceRefImage: value })}
+                    title="我的生图锁脸参考照"
+                    hint="上传你自己清晰的正脸照片。生成你们两人的合照时，会自动连同角色的参考照一起传给生图接口锁脸。只用于生图，不影响普通聊天头像。"
+                />
 
                 {/* 独立生活记录引导入口 */}
                 <button

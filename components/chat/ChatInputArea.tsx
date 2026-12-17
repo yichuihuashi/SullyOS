@@ -76,6 +76,8 @@ interface ChatInputAreaProps {
     actionsContent?: React.ReactNode;
     onPanelAction: (type: string, payload?: any) => void;
     onImageSelect: (file: File, original?: boolean) => void | Promise<void>;
+    /** 私聊开启 AI 生图功能栏入口（群聊等未接入的复用方不传，不显示） */
+    imageGenEnabled?: boolean;
     isSummarizing: boolean;
     // Categories Support
     categories?: EmojiCategory[];
@@ -112,7 +114,7 @@ const ChatInputArea: React.FC<ChatInputAreaProps> = ({
     customThemes = [], onUpdateTheme = () => {}, onRemoveTheme = () => {}, activeThemeId = '',
     actionsContent,
     previewActionsPage=0,
-    onPanelAction, onImageSelect, isSummarizing,
+    onPanelAction, onImageSelect, imageGenEnabled = false, isSummarizing,
     categories = [], activeCategory = 'default',
     onReroll, canReroll,
     mcdConfigured = false,
@@ -548,6 +550,15 @@ const ChatInputArea: React.FC<ChatInputAreaProps> = ({
             </div>)}
             <span className="text-xs font-bold">相册</span>
         </button>,
+        ...(imageGenEnabled ? [(
+            <button key="imagegen" onClick={() => onPanelAction('image-gen')} className={`flex flex-col items-center gap-2 active:scale-95 transition-transform ${acnh ? 'text-[#725d42]' : isDiscordStyle ? 'text-slate-200' : 'text-slate-600'}`}>
+                {acnh ? <AcnhActionTile kind="image" /> : (
+                <div className={`w-14 h-14 rounded-2xl flex items-center justify-center shadow-sm border ${isDiscordStyle ? 'bg-slate-800 text-rose-300 border-rose-400/20' : 'bg-rose-50 text-rose-500 border-rose-100'}`}>
+                    <Sparkle className="w-6 h-6" weight="fill" />
+                </div>)}
+                <span className="text-xs font-bold">生图</span>
+            </button>
+        )] : []),
         <button key="settings" onClick={() => onPanelAction('settings')} className={`flex flex-col items-center gap-2 active:scale-95 transition-transform ${acnh ? 'text-[#725d42]' : isDiscordStyle ? 'text-slate-200' : 'text-slate-600'}`}>
             {acnh ? <AcnhActionTile kind="settings" /> : (
             <div className={`w-14 h-14 rounded-2xl flex items-center justify-center shadow-sm border ${isDiscordStyle ? 'bg-slate-800 text-slate-300 border-white/10' : 'bg-slate-50 text-slate-500 border-slate-100'}`}>
@@ -688,7 +699,7 @@ const ChatInputArea: React.FC<ChatInputAreaProps> = ({
           <span className={`w-14 h-14 rounded-2xl grid place-items-center shadow-sm border ${acnh ? 'bg-white/70 border-[#e6dab4]' : isDiscordStyle ? 'bg-slate-800 border-slate-600' : 'bg-slate-50 border-slate-200'}`}><BookOpenText className="w-6 h-6" weight="bold" /></span>
           <span className="text-xs font-bold">聊天记录管理</span>
         </button>
-    ].filter(tile=>!compactHome||['transfer','poke','image','reroll','memory-link','favorites'].includes(String(tile.key)));
+    ].filter(tile=>!compactHome||['transfer','poke','image','imagegen','reroll','memory-link','favorites'].includes(String(tile.key)));
     if (onToggleVoice && !compactHome) {
         actionTiles.push(
             <button key="send-voice" type="button" aria-haspopup="dialog" onClick={() => {

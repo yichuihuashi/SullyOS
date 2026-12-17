@@ -36,7 +36,7 @@ import { buildReplySnapshotContent } from '../../utils/applyAssistantPostProcess
 import { stripLeakedSourceTags } from '../../utils/sanitize';
 import TokenImg from '../os/TokenImg';
 import EmojiImage from './EmojiImage';
-import ChatImage from './ChatImage';
+import ChatImage, { type ImageViewerAction } from './ChatImage';
 import { SARSpeechSwitch } from '../sar/SARSpeechSwitch';
 import McdCard from './McdCard';
 import HtmlCard from './HtmlCard';
@@ -1192,6 +1192,10 @@ interface MessageItemProps {
     isLatestMessage?: boolean;
     /** 图片完成解码并确定高度后，通知聊天列表重新校准贴底位置。 */
     onMediaLoad?: (messageId: number) => void;
+    /** 角色主动生成的图片（metadata.imageGen）：放大预览下方可重拍，不满意时替换为新图。 */
+    onImageRegenerate?: (m: Message) => Promise<void> | void;
+    /** 角色主动生成的图片（metadata.imageGen）：放大预览下方可「搬进爱巢」，保存到爱巢相册。 */
+    onImageSaveLoveNest?: (m: Message) => Promise<void> | void;
     onLongPress: (m: Message) => void;
     onReply: (m: Message) => void;
     selectionMode: boolean;
@@ -1278,6 +1282,8 @@ const MessageItem = React.memo(({
     userAvatar,
     isLatestMessage = false,
     onMediaLoad,
+    onImageRegenerate,
+    onImageSaveLoveNest,
     onLongPress,
     onReply,
     selectionMode,
@@ -3323,11 +3329,19 @@ const MessageItem = React.memo(({
     }
 
     if (m.type === 'image') {
+        const generatedPrompt = typeof m.metadata?.imageGen?.prompt === 'string' ? m.metadata.imageGen.prompt.trim() : '';
+        const viewerActions: ImageViewerAction[] | undefined = m.role === 'assistant' && generatedPrompt
+            ? [
+                ...(onImageRegenerate ? [{ label: '重拍一张', onClick: () => onImageRegenerate(m) }] : []),
+                ...(onImageSaveLoveNest ? [{ label: '搬进爱巢', onClick: () => onImageSaveLoveNest(m) }] : []),
+            ]
+            : undefined;
         return commonLayout(
             <div className="relative group">
                 {m.content ? (
                     <ChatImage
                         value={m.content}
+                        actions={viewerActions}
                         selectionMode={selectionMode}
                         eager={isLatestMessage}
                         onLoad={() => onMediaLoad?.(m.id)}
@@ -3774,9 +3788,11 @@ const MessageItem = React.memo(({
            prev.charName === next.charName &&
            prev.locationPinCharId === next.locationPinCharId &&
            prev.userAvatar === next.userAvatar &&
-           prev.isLatestMessage === next.isLatestMessage &&
-           prev.onMediaLoad === next.onMediaLoad &&
-           prev.selectionMode === next.selectionMode &&
+            prev.isLatestMessage === next.isLatestMessage &&
+            prev.onMediaLoad === next.onMediaLoad &&
+            prev.onImageRegenerate === next.onImageRegenerate &&
+            prev.onImageSaveLoveNest === next.onImageSaveLoveNest &&
+            prev.selectionMode === next.selectionMode &&
            prev.isSelected === next.isSelected &&
            prev.translationEnabled === next.translationEnabled &&
            prev.translationExpanded === next.translationExpanded &&

@@ -40,6 +40,7 @@ import { loadCollaborationFileCabinetBlock } from '../features/collaboration/cha
 import { buildSARUserSurfaceRequest, selectSARUserSurfaceTargets } from './vrWorld/sarUserSurface';
 import { getSARModuleRuntimePlan } from './vrWorld/sarModuleRuntime';
 import type { WorldbookSceneId } from './worldbookScenes';
+import { buildImageGenChatGuide } from './imageGenService';
 
 export { cleanApiMessages, flattenImageContentParts } from './promptMessageCleanup';
 
@@ -433,6 +434,11 @@ export async function buildChatRequestPayload(input: BuildChatPayloadInput): Pro
         ...(!input.appPrompt ? { translationConfig, htmlMode, thinkingChain, sarEnvelopeActive } : {}),
     });
     systemPrompt += outputStylePrompt;
+    // 自用二改：私聊里教会角色使用 [[GEN_IMAGE: 画面描述 | self/both/user/none]] 主动生图。
+    // 仅当爱巢生图接口已配置、且是正常聊天时追加；其他 App / 主动消息 / 云端由 worker 拼的路径不注入。
+    if (input.recallEntryPoint === 'chat_app' && !input.homePhoneContext && !input.appPrompt && !input.timelyByWorker) {
+        systemPrompt += buildImageGenChatGuide(char, userProfile);
+    }
 
     const messagesWithWorldbookDepth = parts.history;
 

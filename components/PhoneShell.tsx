@@ -82,6 +82,7 @@ const WorldHomeApp = lazyApp(() => import('../apps/WorldHomeApp'));
 const CharCreatorDevApp = lazyApp(() => import('../apps/CharCreatorDevApp'));
 const CustomAppRunner = lazyApp(() => import('../apps/CustomAppRunner'));
 const AppManagerApp = lazyApp(() => import('../apps/AppManagerApp'));
+const LoveNestApp = lazyApp(() => import('../apps/LoveNestApp'));
 const SpecialMomentsApp = lazyApp(() => import('./ValentineEvent').then(m => ({ default: m.SpecialMomentsApp })));
 
 // 仅供「桌面稳定后的空闲串行预热」。严格 await 前一个再取下一个，且任何用户操作都会停止队列。
@@ -93,6 +94,7 @@ const APP_IDLE_PRELOAD_ORDER: PreloadableLazy[] = [
   VRWorldApp, WorldHomeApp, LifeSimApp, SongwritingApp, GuidebookApp, FAQApp, HotNewsApp,
   XhsStockApp, XhsFreeRoamApp, BrowserApp, VoiceDesignerApp, ThemeMaker, QQBridge,
   SpecialMomentsApp, CharCreatorDevApp,
+  LoveNestApp,
 ];
 
 const IDLE_PRELOAD_START_MS = 600;
@@ -119,6 +121,7 @@ const APP_BY_ID: Partial<Record<AppID, PreloadableLazy>> = {
   [AppID.Handbook]: HandbookApp, [AppID.QQBridge]: QQBridge, [AppID.HotNews]: HotNewsApp,
   [AppID.VRWorld]: VRWorldApp, [AppID.CharCreatorDev]: CharCreatorDevApp, [AppID.SpecialMoments]: SpecialMomentsApp,
   [AppID.WorldHome]: WorldHomeApp, [AppID.CustomApp]: CustomAppRunner, [AppID.AppManager]: AppManagerApp,
+  [AppID.LoveNest]: LoveNestApp,
 };
 // AppIcon 的 pointerdown 只预取用户正在点的 App；失败时由 preloadableLazy 清缓存，点击可正常重试。
 setAppPayloadWarmer((id: AppID) => APP_BY_ID[id]?.preload());
@@ -1140,6 +1143,7 @@ const PhoneShell: React.FC = () => {
       case AppID.CharCreatorDev: return <CharCreatorDevApp />;
       case AppID.CustomApp: return <CustomAppRunner />;
       case AppID.AppManager: return <AppManagerApp />;
+      case AppID.LoveNest: return <LoveNestApp />;
       case AppID.Launcher:
         return deferLauncher ? null : <Launcher />;
       default: return <Launcher />;

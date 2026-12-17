@@ -45,6 +45,7 @@ export enum AppID {
   CustomApp = 'custom_app', // 自定义 App 的运行页 — 没有自己的图标，由 openCustomApp(id) 打开（docs/custom-apps.md）
   AppManager = 'app_manager', // 应用管理 — 安装、停用、卸载自定义 App 的唯一入口（docs/custom-apps.md）
   LifeRecord = 'life_record', // 生活记录 — 独立全景日历与日常健康轻打卡（饮食/锻炼跟练/饮水/睡眠/生理期/药盒/待办/记账）
+  LoveNest = 'love_nest', // 爱巢 — 自用二改：AI 生图相册
 }
 
 export interface SystemLogContext {
@@ -3220,6 +3221,8 @@ export interface CharacterProfile {
   id: string;
   name: string;
   avatar: string;
+  /** 生图锁脸参考图：清晰正脸照片（blobref 令牌，推荐）。仅用于 AI 生图身份参考，不影响普通聊天头像。 */
+  faceRefImage?: string;
   /**
    * 视频通话使用的本地 VRM / Live2D 形象。模型二进制包保存在 IndexedDB
    * blob_assets，角色资料只保存轻量索引，避免把数 MB 的模型塞进
@@ -3821,6 +3824,8 @@ export interface UserProfile {
     name: string;
     avatar: string;
     bio: string;
+    /** 生图锁脸参考图：用户本人的清晰正脸照片（blobref 令牌，推荐）。AI 生成双人照时自动作为参考图上传。 */
+    faceRefImage?: string;
     /** 分角色聊天头像（档案 App 设置）：charId → 头像（http(s) URL 或 data:image）。
      *  私聊里「你」的头像取 perCharAvatars[charId] || avatar（上面的整体头像作宏观默认）；
      *  群聊/其他场合仍用整体头像。删角色留下的孤儿键无害，读取端永远按当前 charId 取。 */

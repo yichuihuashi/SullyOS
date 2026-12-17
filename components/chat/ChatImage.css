@@ -6,3 +6,8 @@
 .chat-image-stage{flex:1;min-height:0;overflow:auto;display:flex;align-items:center;justify-content:center;padding:12px 12px max(12px,var(--safe-bottom,0px));touch-action:pan-x pan-y pinch-zoom}
 .chat-image-stage img{display:block;max-width:100%;max-height:100%;object-fit:contain;user-select:auto!important;-webkit-user-select:auto!important;-webkit-touch-callout:default!important;pointer-events:auto!important}
 .chat-image-stage.is-zoomed{display:block}.chat-image-stage.is-zoomed img{width:200%;max-width:none;max-height:none}
+.chat-image-viewer .chat-image-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;flex-shrink:0;padding:10px 16px max(16px,var(--safe-bottom,0px));border-top:1px solid rgba(255,255,255,.08)}
+.chat-image-viewer .chat-image-actions button{width:auto;height:auto;min-height:46px;flex:1 1 0;max-width:220px;padding:10px 20px;border-radius:999px;background:linear-gradient(145deg,#f4dfda,#e8b9ba);color:#5f3f45;font-size:13px;font-weight:800;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,.22)}
+.chat-image-viewer .chat-image-actions button:disabled{opacity:.55;cursor:default}
+.chat-image-viewer .chat-image-actions button:focus-visible{outline:2px solid #fbf7eb;outline-offset:2px}
+.chat-image-viewer .chat-image-action-error{flex-basis:100%;text-align:center;color:#ffd2d2;font-size:12px;line-height:1.5}

@@ -42,6 +42,8 @@ import { hasUnansweredUserTurn, withChatContinuation } from '../utils/chatContin
 import { isModelReply } from '../utils/customApps/chatMessage';
 import { assertChatHasDialogue } from '../utils/chatRequestGuard';
 import { applyAssistantPostProcessing, type XhsCaches } from '../utils/applyAssistantPostProcessing';
+import { extractImageGenDirectives, stripImageGenFromStreamPreview } from '../utils/imageGenService';
+import { processChatImageRequests } from '../utils/imageGenChat';
 import {
     computeStreamPreviewBubbles,
     extractStreamingEmbeddedThinking,
@@ -1432,7 +1434,7 @@ export const useChatAI = ({
                 pendingStreamText = null;
                 if (fullText !== null && streamPreviewEligible) {
                     // 角色会把排程写成一行调用（没教过的模式下也可能照着历史写），预览里不能先闪给用户看。
-                    const bubbles = computeStreamPreviewBubbles(maskAmsg2ScheduleSyntaxForPreview(fullText));
+                    const bubbles = computeStreamPreviewBubbles(stripImageGenFromStreamPreview(maskAmsg2ScheduleSyntaxForPreview(fullText)));
                     latestStreamPreviewBubbles = bubbles;
                     if (bubbles.length > 0) streamPreviewShown = true;
                     setStreamingBubbles(prev =>
@@ -2426,7 +2428,11 @@ export const useChatAI = ({
                 commentAuthorNameCache: commentAuthorNameCacheRef.current,
                 commentParentIdCache: commentParentIdCacheRef.current,
             };
-            await replyStep(async () => applyAssistantPostProcessing(sarReply.canonical, {
+            // 自用二改：角色在正文末尾写的 [[GEN_IMAGE: 画面描述 | self/both/user/none]] 先摘出来，
+            // 不进入普通后处理/正文气泡；正文处理完成后自动调用生图接口并把图片发进当前聊天。
+            const imageGenDirectiveResult = extractImageGenDirectives(sarReply.canonical);
+            const imageGenRequests = imageGenDirectiveResult.requests;
+            await replyStep(async () => applyAssistantPostProcessing(imageGenDirectiveResult.cleaned, {
                 replyRun,
                 char,
                 userProfile,
@@ -2467,6 +2473,19 @@ export const useChatAI = ({
                 // 最后那次输出话说到一半被输出上限截断时，在这一轮最后一条正文气泡上标出来。
                 markOutputLimitTruncation: true,
             }));
+            if (imageGenRequests.length > 0 && !replyRun.signal.aborted) {
+                const generatedCount = await replyStep(() => processChatImageRequests({
+                    char,
+                    user: userProfile,
+                    requests: imageGenRequests,
+                    addToast,
+                    setSearchStatus,
+                    signal: replyRun.signal,
+                }));
+                if (generatedCount > 0 && !replyRun.signal.aborted) {
+                    setMessages(await readRefreshTail());
+                }
+            }
             replyRun.markCompleted();
             if (stickerDelivery && replyRun.hasAssistantMessage) {
                 const { receiveStickerPacks } = await import('../utils/desktopPet/stickerDelivery');

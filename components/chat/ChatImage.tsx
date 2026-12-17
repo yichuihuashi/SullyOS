@@ -5,11 +5,29 @@ import TokenImg from '../os/TokenImg';
 import { useBlobRefUrl } from '../../utils/blobRef';
 import './ChatImage.css';
 
-export function ImageViewer({ value, fallback, name, onClose }: { value: string; fallback: string; name?: string; onClose: () => void }) {
+export interface ImageViewerAction {
+    label: string;
+    onClick: () => void | Promise<void>;
+    disabled?: boolean;
+}
+
+export function ImageViewer({ value, fallback, name, onClose, actions }: { value: string; fallback: string; name?: string; onClose: () => void; actions?: ImageViewerAction[] }) {
     const [failed, setFailed] = useState(false), [zoom, setZoom] = useState(false);
+    const [busyIndex, setBusyIndex] = useState<number | null>(null);
+    const [actionError, setActionError] = useState('');
     const src = useBlobRefUrl(failed ? fallback : value);
     const close = useRef<HTMLButtonElement>(null);
     useEffect(() => { const previous = document.activeElement as HTMLElement; close.current?.focus(); return () => previous?.focus(); }, []);
+    // 重拍后 value 会变成新图的 blobref；清掉上一张的错误状态再显示新图。
+    useEffect(() => { setFailed(false); setActionError(''); }, [value]);
+    const runAction = async (index: number, action: ImageViewerAction) => {
+        if (busyIndex !== null || action.disabled) return;
+        setActionError('');
+        setBusyIndex(index);
+        try { await action.onClick(); }
+        catch (error) { setActionError(error instanceof Error ? error.message : String(error || '操作失败')); }
+        finally { setBusyIndex(null); }
+    };
     return createPortal(<div className="chat-image-viewer" role="dialog" aria-modal="true" aria-label="图片预览"
         onPointerDown={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()} onPointerMove={e => e.stopPropagation()}
         onTouchStart={e => e.stopPropagation()} onTouchEnd={e => e.stopPropagation()} onContextMenu={e => e.stopPropagation()}
@@ -30,12 +48,27 @@ export function ImageViewer({ value, fallback, name, onClose }: { value: string;
         <div className={`chat-image-stage ${zoom ? 'is-zoomed' : ''}`} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
             {src ? <img src={src} alt="聊天图片预览" onError={() => setFailed(true)} /> : <span role="status">正在读取图片…</span>}
         </div>
+        {actions && actions.length > 0 && (
+            <footer className="chat-image-actions" role="group" aria-label="图片操作">
+                {actions.map((action, index) => (
+                    <button
+                        key={`${index}-${action.label}`}
+                        type="button"
+                        disabled={busyIndex !== null || action.disabled}
+                        onClick={() => void runAction(index, action)}
+                    >
+                        {busyIndex === index ? '请稍候…' : action.label}
+                    </button>
+                ))}
+                {actionError && <div className="chat-image-action-error" role="alert">{actionError}</div>}
+            </footer>
+        )}
     </div>, document.body);
 }
 
-export default function ChatImage({ value, original, name, selectionMode, eager, onLoad }: { value: string; original?: string; name?: string; selectionMode: boolean; eager?: boolean; onLoad?: () => void }) {
+export default function ChatImage({ value, original, name, selectionMode, eager, onLoad, actions }: { value: string; original?: string; name?: string; selectionMode: boolean; eager?: boolean; onLoad?: () => void; actions?: ImageViewerAction[] }) {
     const [open, setOpen] = useState(false);
     return <><button className="chat-image-thumbnail" type="button" aria-label="查看大图" onClick={e => { if (selectionMode) return; e.stopPropagation(); setOpen(true); }}>
         <TokenImg value={value} className="max-w-[200px] max-h-[300px] rounded-2xl" alt="聊天图片" loading={eager ? 'eager' : 'lazy'} decoding="async" onLoad={onLoad} />
-    </button>{open && <ImageViewer value={original || value} fallback={value} name={name} onClose={() => setOpen(false)} />}</>;
+    </button>{open && <ImageViewer value={original || value} fallback={value} name={name} onClose={() => setOpen(false)} actions={actions} />}</>;
 }
