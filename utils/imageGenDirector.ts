@@ -68,7 +68,7 @@ function parsePhotoIdea(raw: string): Pick<CharacterPhotoIdea, 'prompt' | 'refs'
 
 /**
  * 点击「让他拍照」时调用。
- * 使用用户当前对话 API（apiConfig），调用角色上下文 + 最近 20 条聊天 + 最近记忆，
+ * 使用用户当前对话 API（apiConfig），调用角色上下文 + 最近 50 条聊天 + 最近记忆，
  * 让角色写出拍照提示词。若模型配置缺失会抛出可读的错误。
  */
 export async function createCharacterPhotoIdea(params: {
@@ -82,7 +82,7 @@ export async function createCharacterPhotoIdea(params: {
     throw new Error('请先配置聊天 API（设置 → API 设置），「让他拍照」需要角色先构思画面。');
   }
   let recent: Message[] = [];
-  try { recent = await DB.getRecentMessagesByCharId(char.id, 20); } catch { recent = []; }
+  try { recent = await DB.getRecentMessagesByCharId(char.id, 50); } catch { recent = []; }
   const recentText = formatRecentMessages(recent, char, user) || '（暂时没有最近的聊天记录）';
   const memoryText = formatRecentMemories(char) || '（暂时没有可读的近期记忆）';
 
@@ -97,7 +97,7 @@ ${recentText}
 ${memoryText}
 
 请只输出一个 JSON 对象，不要输出 markdown 或多余解释：
-{"prompt":"用于 AI 生图的详细中文画面描述，写清场景、你的动作/表情、服装、构图、光线、镜头感","refs":"self 或 both 或 user 或 none","caption":"一句你想对 ${user.name || '用户'} 说的、发这张照片时自然说出的话（没有就给空字符串）"}
+{"prompt":"参考生图规则世界书，写清场景、你的动作/表情、服装、构图、光线、镜头感","refs":"self 或 both 或 user 或 none","caption":"一句你想对 ${user.name || '用户'} 说的、发这张照片时自然说出的话（没有就给空字符串）"}
 
 说明：
 - refs=self：照片里有你自己（你会用自己上传的锁脸参考照）；

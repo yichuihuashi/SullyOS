@@ -618,7 +618,7 @@ const LoveNestApp: React.FC = () => {
                             alt={photo.prompt || '展示照片'}
                             loading="lazy"
                             className="w-full h-full"
-                            style={{ objectFit: expanded ? 'contain' : 'cover', transition: 'object-fit 300ms ease' }}
+                            style={{ objectFit: 'cover', objectPosition: 'center' }}
                           />
                           {!expanded && (
                             <span className="absolute inset-x-0 bottom-0 py-1.5 text-center text-[9px] font-bold" style={{ background: 'linear-gradient(transparent, rgba(75,48,52,0.45))', color: C.highlight }}>

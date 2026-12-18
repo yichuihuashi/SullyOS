@@ -1306,6 +1306,17 @@ ${xhsEnabled ? `${[notionEnabled, feishuEnabled, notionNotesEnabled].filter(Bool
                      // 令牌原样放进 image_url 就行，发请求时网络出口那层会统一还原成 data URL（utils/apiBlobRefs.ts）。
                      const hasImageData = typeof m.content === 'string'
                          && (m.content.startsWith('data:') || m.content.startsWith('http') || isBlobRef(m.content));
+                     // 角色主动生成的图片（如爱巢生图）在数据库里是 role=assistant、type=image。
+                     // Gemini 等上游只允许 user 消息带 inlineData / 图片 part；把 assistant 的图片
+                     // 以 image_url 发出去会被网关转成 model 角色的 inlineData 并直接 400。
+                     // 非用户图片改为纯文本占位，告诉模型自己发过这张图，但不再附二进制。
+                     if (m.role !== 'user') {
+                         const owner = m.role === 'assistant' ? '你' : '系统';
+                         const ownText = hasImageData
+                             ? `${timeStr} [${owner}发送了一张图片]`
+                             : `${timeStr} [${owner}发送了一张图片，但图片数据已不可用]`;
+                         return { role: m.role, content: ownText.trimStart() };
+                     }
                      let textPart = hasImageData
                          ? `${timeStr} [User sent an image]`
                          : `${timeStr} [User sent an image, but the image data is no longer available]`;

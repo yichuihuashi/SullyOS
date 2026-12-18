@@ -121,7 +121,7 @@ export function buildImageGenFinalPrompt(config: ImageGenConfig, prompt: string,
     sections.push(
       `【锁脸参考图 · 最高优先级】\n` +
       `已附带 ${references.length} 张清晰人脸参考图（${roster}）。` +
-      `请把这些参考图作为人物面部身份的唯一依据：严格保持每张脸的五官、脸型、脸宽与比例、眼睛、鼻子、嘴唇、肤色、发型发色与年龄特征一致。` +
+      `请把这些参考图作为人物面部身份的唯一依据：严格保持每张脸的五官、脸型、比例、肤色、发型、发色特征一致。` +
       `不要换脸、不要让人物变成另一副长相、不要把两张脸融合成同一张脸、不要用你的先验长相覆盖参考图。` +
       `如果画面同时出现多人，请让图1的人物对应 ${references[0].label}${references[1] ? `、图2对应 ${references[1].label}` : ''}，彼此身份保持独立、不要互换。` +
       `如果画面只需要其中一人，就只采用对应那人的参考图特征。\n` +

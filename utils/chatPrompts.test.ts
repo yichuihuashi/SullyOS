@@ -170,3 +170,50 @@ describe('转发卡进上下文', () => {
         expect(formatChatForwardForContext('坏数据', '[t]')).toBe('[t] [用户转发了一段聊天记录]');
     });
 });
+
+describe('assistant 图片历史（角色主动生图 / 爱巢生图）', () => {
+    const imageMessage = (role: 'user' | 'assistant', content = BLOB_TOKEN): Message[] => ([
+        { id: 1, charId: 'c1', role, type: 'image', content, timestamp: t0 },
+    ] as any[]);
+
+    it('assistant 生图只作为纯文本占位送给模型，不附带 image_url / image data', () => {
+        const [api] = ChatPrompts.buildMessageHistory(
+            imageMessage('assistant'), 10, char, userProfile, [],
+        ).apiMessages;
+        expect(api.role).toBe('assistant');
+        expect(typeof api.content).toBe('string');
+        expect(api.content).toContain('你发送了一张图片');
+        expect(JSON.stringify(api)).not.toContain('image_url');
+        expect(JSON.stringify(api)).not.toContain('blobref:');
+        expect(JSON.stringify(api)).not.toContain('inlineData');
+    });
+
+    it('assistant 图片的 data URL 内容同样不会进入模型请求', () => {
+        const [api] = ChatPrompts.buildMessageHistory(
+            imageMessage('assistant', 'data:image/png;base64,' + 'A'.repeat(100)), 10, char, userProfile, [],
+        ).apiMessages;
+        expect(api.role).toBe('assistant');
+        expect(typeof api.content).toBe('string');
+        expect(api.content).toContain('你发送了一张图片');
+        expect(JSON.stringify(api)).not.toContain('data:image');
+        expect(JSON.stringify(api)).not.toContain('image_url');
+    });
+
+    it('assistant 图片数据缺失时给纯文本提示', () => {
+        const [api] = ChatPrompts.buildMessageHistory(
+            imageMessage('assistant', ''), 10, char, userProfile, [],
+        ).apiMessages;
+        expect(api.role).toBe('assistant');
+        expect(typeof api.content).toBe('string');
+        expect(api.content).toContain('图片数据已不可用');
+    });
+
+    it('user 图片仍然保留多模态 image_url，供识图使用', () => {
+        const [api] = ChatPrompts.buildMessageHistory(
+            imageMessage('user'), 10, char, userProfile, [],
+        ).apiMessages;
+        expect(api.role).toBe('user');
+        expect(Array.isArray(api.content)).toBe(true);
+        expect(api.content).toContainEqual({ type: 'image_url', image_url: { url: BLOB_TOKEN } });
+    });
+});
